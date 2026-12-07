@@ -1,17 +1,35 @@
 <script setup>
+import { computed } from 'vue';
 import { useLayout } from '@/layout/composables/layout';
 import AppConfigurator from './AppConfigurator.vue';
-
+import { useRouter } from 'vue-router';
+import { useAuthStore } from '@/stores/auth';
+import { useApiFeedback } from '@/composables/useApiFeedback';
 const { toggleMenu, toggleDarkMode, isDarkTheme } = useLayout();
+const router = useRouter(),
+    authStore = useAuthStore(),
+    feedback = useApiFeedback();
+const user = computed(() => authStore.user || {});
+async function logout() {
+    try {
+        await authStore.logout();
+    } catch (e) {
+        feedback.failure(e);
+    } finally {
+        router.replace('/auth/login');
+    }
+}
+const items = [{ label: 'Mon compte', command: () => router.push('/account') }, { separator: true }, { label: 'Déconnexion', command: logout }];
+const save = () => router.push('/account');
 </script>
 
 <template>
     <div class="layout-topbar">
         <div class="layout-topbar-logo-container">
-            <button class="layout-menu-button layout-topbar-action" @click="toggleMenu">
+            <button class="layout-menu-button layout-topbar-action" aria-label="Ouvrir le menu" @click="toggleMenu">
                 <i class="pi pi-bars"></i>
             </button>
-            <router-link to="/" class="layout-topbar-logo">
+            <router-link to="/" class="layout-topbar-logo" title="SmartBankAssist">
                 <svg viewBox="0 0 54 40" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path
                         fill-rule="evenodd"
@@ -36,7 +54,7 @@ const { toggleMenu, toggleDarkMode, isDarkTheme } = useLayout();
 
         <div class="layout-topbar-actions">
             <div class="layout-config-menu">
-                <button type="button" class="layout-topbar-action" @click="toggleDarkMode">
+                <button type="button" class="layout-topbar-action" aria-label="Changer le thème" @click="toggleDarkMode">
                     <i :class="['pi', { 'pi-moon': isDarkTheme, 'pi-sun': !isDarkTheme }]"></i>
                 </button>
                 <div class="relative">
@@ -60,20 +78,49 @@ const { toggleMenu, toggleDarkMode, isDarkTheme } = useLayout();
 
             <div class="layout-topbar-menu hidden lg:block">
                 <div class="layout-topbar-menu-content">
-                    <button type="button" class="layout-topbar-action">
+                    <button type="button" class="layout-topbar-action" disabled title="Calendrier non disponible">
                         <i class="pi pi-calendar"></i>
                         <span>Calendar</span>
                     </button>
-                    <button type="button" class="layout-topbar-action">
+                    <button type="button" class="layout-topbar-action" aria-label="Notifications" @click="router.push('/notifications')">
                         <i class="pi pi-inbox"></i>
                         <span>Messages</span>
                     </button>
-                    <button type="button" class="layout-topbar-action">
+                    <!-- <button type="button" class="layout-topbar-action">
                         <i class="pi pi-user"></i>
                         <span>Profile</span>
-                    </button>
+                    </button> -->
+                    <SplitButton :model="items" @click="save" severity="">
+                        <span class="flex items-center font-bold">
+                            <i class="pi pi-user" style="height: 1rem; margin-right: 0.8rem"></i>
+
+                            <span> {{ user.firstname }} {{ user.lastname }} </span>
+                        </span>
+                    </SplitButton>
                 </div>
             </div>
         </div>
     </div>
 </template>
+
+<style scoped>
+@media (max-width: 575px) {
+    .layout-topbar-logo-container {
+        min-width: 0;
+        flex: 1;
+    }
+    .layout-topbar-logo {
+        min-width: 0;
+    }
+    .layout-topbar-logo > span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .layout-topbar-actions,
+    .layout-menu-button,
+    .layout-topbar-logo svg {
+        flex-shrink: 0;
+    }
+}
+</style>

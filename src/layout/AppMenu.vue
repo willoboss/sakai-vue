@@ -1,70 +1,43 @@
-
 <script setup>
+import { computed } from 'vue';
+import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
-import { computed, onMounted, ref, watch } from 'vue';
+import { navigationGroups } from '@/config/resources';
 import AppMenuItem from './AppMenuItem.vue';
-
-const authStore = useAuthStore();
-
-// Données des menus depuis le store
-const menus = computed(() => authStore.getMenus); // Assurez-vous que `getMenus` retourne un tableau
-
-// Modèle réactif pour le menu
-const model = ref([
-]);
-
-// Fonction pour transformer les menus
-const handlerMenu = () => {
-  // Vérifiez si `menus` contient un tableau valide avant de transformer
-  if (Array.isArray(menus.value)) {
-    model.value = menus.value.map(menu => ({
-      label: menu.label, // Copie le label du menu principal
-      items: menu.items?.map(subItem => {
-        const transformedSubItem = {
-          label: subItem.label,
-          icon: subItem.icon || 'pi pi-fw pi-bars', // Icône par défaut si aucune n'est spécifiée
-          to: subItem.to // Chemin du sous-menu
-        };
-
-        // Ajout conditionnel de `items` uniquement si ce n'est pas vide
-        if (subItem.items && subItem.items.length > 0) {
-          transformedSubItem.items = subItem.items.map(nestedItem => ({
-            label: nestedItem.label,
-            icon: nestedItem.icon || 'pi pi-fw pi-angle-right', // Icône par défaut pour les sous-sous-menus
-            to: nestedItem.to
-          }));
+const auth = useAuthStore(),
+    router = useRouter();
+function filterMenu(item) {
+    const children = (item.items || []).map(filterMenu).filter(Boolean);
+    if (children.length) return { label: item.label, icon: item.icon || 'pi pi-fw pi-bars', items: children };
+    if (!item.to || typeof item.to !== 'string' || !item.to.startsWith('/') || item.to.startsWith('//')) return null;
+    const route = router.resolve(item.to);
+    if (!route.meta.requiresAuth || route.meta.disconnected || route.name === 'notfound' || !(route.meta.permissions || []).every(auth.can)) return null;
+    return { label: item.label, icon: item.icon || 'pi pi-fw pi-angle-right', to: item.to };
+}
+const model = computed(() => {
+    const assigned = auth.getMenus.map(filterMenu).filter(Boolean);
+    const known = new Set();
+    function collect(items) {
+        items.forEach((item) => {
+            if (item.to) known.add(item.to);
+            collect(item.items || []);
+        });
+    }
+    collect(assigned);
+    function filterCore(item) {
+        if (item.items) {
+            const items = item.items.map(filterCore).filter(Boolean);
+            return items.length ? { ...item, items } : null;
         }
-
-        return transformedSubItem;
-      })
-    })); 
-  } else {
-    console.warn('Les données de menus ne sont pas valides:', menus.value);
-  }
-};
-
-
-
-
-// Appeler la transformation une fois les données prêtes
-onMounted(() => {
-  if (authStore.token) {
-    handlerMenu();
-    console.log(model.value)
-  }
+        return item.permissions.every(auth.can) && !known.has(item.to) ? item : null;
+    }
+    return [...navigationGroups.map(filterCore).filter(Boolean), ...assigned];
 });
 </script>
-
 <template>
-  <ul class="layout-menu">
-    <template v-for="(item, i) in model" :key="i">
-      <app-menu-item v-if="!item.separator" :item="item" :index="i"></app-menu-item>
-      <li v-if="item.separator" class="menu-separator"></li>
-    </template>
-  </ul>
+    <nav aria-label="Navigation principale">
+        <ul class="layout-menu">
+            <app-menu-item v-for="(item, i) in model" :key="item.to || item.label" :item="item" :index="i" />
+        </ul>
+    </nav>
 </template>
-
-<style lang="scss" scoped></style>
-
-
-

@@ -1,60 +1,55 @@
-import router from '@/router';
-import axios from 'axios';
-import Cookies from 'js-cookie';
 import { defineStore } from 'pinia';
-
+import Cookies from 'js-cookie';
+import { authApi } from '@/api/auth';
+import { readSession, saveSession, clearSession, expiresAt } from '@/api/session';
 export const useAuthStore = defineStore('auth', {
-    state: () => ({
-        isAuthenticated: Cookies.get('isAuthenticated') ? Cookies.get('isAuthenticated') : false,
-        token: Cookies.get('token') ? Cookies.get('token') : null,
-        user: Cookies.get('user') ? JSON.parse(Cookies.get('user')) : null,
-        menus: Cookies.get('menus') ? JSON.parse(Cookies.get('menus')) : null
-    }),
+    state: () => ({ token: null, user: null, isAuthenticated: false, expiryTimer: null }),
     getters: {
-        getUser: (state) => state.user,
         getAuth: (state) => state.isAuthenticated,
-        getMenus:(state)=> state.menus,
+        getUser: (state) => state.user,
+        getMenus: (state) => state.user?.profile?.menus || [],
+        permissions: (state) => state.user?.permissions || [],
+        can: (state) => (permission) => !permission || (state.user?.permissions || []).includes(permission),
+        home() {
+            return this.can('DASHBOARD_READ') && this.can('AUDIT_READ') ? '/dashboard' : '/account';
+        }
     },
     actions: {
-        async login(userEntry) {
-            console.log(userEntry);
-            const minutes = 1 //jour
-            try {
-                const response = await axios.post(`${import.meta.env.VITE_API_URL}/api/v1/users/login`, userEntry, {
-                    headers: { "Content-Type": "application/json" },
-                });
-                console.log(response.data.menus);
-                this.menus = response.data.menus
-                this.token = response.headers.authorization;
-                this.user = response.data
-                this.isAuthenticated = true;
-                Cookies.set('menus', JSON.stringify(this.menus), { expires: minutes })
-                Cookies.set('isAuthenticated', this.isAuthenticated, { expires: minutes })
-                Cookies.set('user', JSON.stringify(this.user), { expires: minutes });
-                Cookies.set('token', this.token, { expires: minutes });
-                router.push(response.data.menus[0].items[0].to);
-                console.log(Cookies.get('user'));
-            } catch (error) {
-                console.error(error);
-                throw error;
-            }
-        },
-        logout() {
-            this.isAuthenticated= false;
-            Cookies.remove('user');
-            Cookies.remove('token');
-            router.push("/auth/login");
-        },
         checkAuth() {
-
-            const userCookie = Cookies.get('user');
-            const tokenCookie = Cookies.get('token');
-            if (userCookie && tokenCookie) {
-
-                this.user = JSON.parse(userCookie);
-                this.token = tokenCookie;
-                this.isAuthenticated = true;
-            }
+            const session = readSession();
+            this.token = session?.token || null;
+            this.user = session?.user || null;
+            this.isAuthenticated = !!session;
+            clearTimeout(this.expiryTimer);
+            if (session)
+                this.expiryTimer = setTimeout(
+                    () => {
+                        this.clear();
+                        window.dispatchEvent(new Event('session-expired'));
+                    },
+                    Math.min(expiresAt(session.token) - Date.now(), 2147483647)
+                );
+            return this.isAuthenticated;
         },
+        async login(credentials, remember = false) {
+            const session = await authApi.login(credentials);
+            saveSession(session, remember);
+            this.checkAuth();
+            ['token', 'user', 'menus', 'isAuthenticated'].forEach((key) => Cookies.remove(key));
+        },
+        clear() {
+            clearTimeout(this.expiryTimer);
+            clearSession();
+            this.token = null;
+            this.user = null;
+            this.isAuthenticated = false;
+        },
+        async logout() {
+            try {
+                await authApi.logout();
+            } finally {
+                this.clear();
+            }
+        }
     }
 });

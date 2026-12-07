@@ -1,51 +1,9 @@
 <script setup>
+import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { useLayout } from '@/layout/composables/layout';
-import { computed, ref, watch } from 'vue';
-import AppFooter from './AppFooter.vue';
-import AppSidebar from './AppSidebar.vue';
 import AppTopbar from './AppTopbar.vue';
-
-import { useAccountStore } from '@/stores/account';
-import { useAuthStore } from '@/stores/auth';
-import { onMounted } from "vue";
-
-const authStore = useAuthStore();
-const accountStore = useAccountStore();
-const searchQuery = ref('');
-const isModalOpen = ref(false);
-
-const accounts = computed(() => accountStore.getAccounts);
-
-const filteredAccounts = computed(() => {
-  if (!searchQuery.value) {
-    return [];
-  }
-  return accounts.value.filter(account =>
-    account.numberAccount.toString().includes(searchQuery.value)
-  );
-});
-
-const logout = () => {
-  authStore.logout();
-};
-
-const searchAccounts = () => {
-  if (searchQuery.value) {
-    isModalOpen.value = true;
-  } else {
-    isModalOpen.value = false;
-  }
-};
-
-onMounted(async () => {
-   authStore.checkAuth();
-  if (authStore.token) {
-    await accountStore.getAllAccounts(authStore.token);
-  }
-  console.log(accounts.value)
-  
-});
-
+import AppSidebar from './AppSidebar.vue';
+import AppFooter from './AppFooter.vue';
 const { layoutConfig, layoutState, isSidebarActive } = useLayout();
 
 const outsideClickListener = ref(null);
@@ -83,7 +41,7 @@ function bindOutsideClickListener() {
 
 function unbindOutsideClickListener() {
     if (outsideClickListener.value) {
-        document.removeEventListener('click', outsideClickListener);
+        document.removeEventListener('click', outsideClickListener.value);
         outsideClickListener.value = null;
     }
 }
@@ -92,8 +50,9 @@ function isOutsideClicked(event) {
     const sidebarEl = document.querySelector('.layout-sidebar');
     const topbarEl = document.querySelector('.layout-menu-button');
 
-    return !(sidebarEl.isSameNode(event.target) || sidebarEl.contains(event.target) || topbarEl.isSameNode(event.target) || topbarEl.contains(event.target));
+    return !(sidebarEl?.isSameNode(event.target) || sidebarEl?.contains(event.target) || topbarEl?.isSameNode(event.target) || topbarEl?.contains(event.target));
 }
+onBeforeUnmount(unbindOutsideClickListener);
 </script>
 
 <template>
@@ -102,11 +61,11 @@ function isOutsideClicked(event) {
         <app-sidebar></app-sidebar>
         <div class="layout-main-container">
             <div class="layout-main">
-                <router-view></router-view>
+                <Message v-if="$route.path.startsWith('/uikit') || $route.path === '/pages/crud'" severity="info" class="mb-4">Exemples du template avec données de démonstration.</Message>
+                <router-view :key="$route.path"></router-view>
             </div>
             <app-footer></app-footer>
         </div>
         <div class="layout-mask animate-fadein"></div>
     </div>
-    <Toast />
 </template>

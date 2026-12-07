@@ -5,11 +5,14 @@
         "dev": "vite",
         "build": "vite build",
         "preview": "vite preview",
-        "lint": "eslint --fix . --ext .vue,.js,.jsx,.cjs,.mjs --fix --ignore-path .gitignore"
+        "lint": "eslint --fix . --ext .vue,.js,.jsx,.cjs,.mjs --fix --ignore-path .gitignore",
+        "test:integration": "playwright test --config playwright.integration.config.cjs",
+        "lint:integration": "eslint src/api src/config src/composables src/components/RemoteSelect.vue src/components/MenuFields.vue src/components/ResourceFields.vue src/components/dashboard src/views/administration src/views/pages/auth/Login.vue src/views/pages/auth/Register.vue src/views/pages/auth/AuthFlow.vue src/views/users src/views/Profiles.vue src/views/Account.vue src/views/Dashboard.vue src/views/pages/Disconnected.vue src/layout/AppLayout.vue src/layout/AppTopbar.vue src/layout/AppMenu.vue src/stores/auth.js src/router/index.js src/App.vue src/main.js tests/integration playwright.integration.config.cjs --ext .js,.vue,.cjs"
     },
     "dependencies": {
         "@primevue/forms": "^4.2.5",
         "@primevue/themes": "^4.2.5",
+        "aos": "^2.3.4",
         "axios": "^1.7.9",
         "chart.js": "3.3.2",
         "js-cookie": "^3.0.5",
@@ -24,6 +27,7 @@
         "zod": "^3.24.1"
     },
     "devDependencies": {
+        "@playwright/test": "^1.63.0",
         "@primevue/auto-import-resolver": "^4.2.4",
         "@rushstack/eslint-patch": "^1.8.0",
         "@vitejs/plugin-vue": "^5.0.5",

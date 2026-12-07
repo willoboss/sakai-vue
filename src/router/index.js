@@ -1,9 +1,24 @@
 import AppLayout from '@/layout/AppLayout.vue';
 import { useAuthStore } from '@/stores/auth';
-import FormulaView from '@/views/FormulaView.vue';
-import ServiceView from '@/views/ServiceView.vue';
+import { navigation } from '@/config/resources';
 import { createRouter, createWebHistory } from 'vue-router';
-
+const adminResources = { '/roles': 'roles', '/permissions': 'permissions', '/menus': 'menus', '/parameters': 'parameters', '/parameter-categories': 'categories', '/files': 'files', '/audit': 'audit', '/notifications': 'notifications' };
+const connected = Object.entries(adminResources).map(([path, resource]) => ({
+    path,
+    component: () => import('@/views/administration/ResourceView.vue'),
+    props: { resource },
+    meta: { permissions: navigation.find((item) => item.to === path).permissions }
+}));
+const disconnected = [
+    '/services',
+    '/formulas',
+    '/add-subscriptions',
+    '/listing-subscriptions',
+    '/listing-validation-subscriptions',
+    '/listing-activation-subscriptions',
+    '/listing-desactivation-subscriptions',
+    '/listing-termination-subscriptions'
+].map((path) => ({ path, component: () => import('@/views/pages/Disconnected.vue'), meta: { disconnected: true, title: path.includes('subscriptions') ? 'Abonnements' : path === '/services' ? 'Services' : 'Formules' } }));
 const router = createRouter({
     history: createWebHistory(),
     routes: [
@@ -12,59 +27,15 @@ const router = createRouter({
             component: AppLayout,
             meta: { requiresAuth: true },
             children: [
-                {
-                    path: '/',
-                    name: 'dashboard',
-                    component: () => import('@/views/Dashboard.vue'),
-
-                },{
-                    path: '/services',
-                    name: 'Services',
-                    component: () => import('@/views/ServiceView.vue'),
-                    meta: { requiresAuth: true }
-                  },
-                  {
-                    path: '/formulas',
-                    name: 'Formulas',
-                    component: () => import('@/views/FormulaView.vue'),
-                    meta: { requiresAuth: true }
-                },
-                  {
-                    path: '/add-subscriptions',
-                    name: 'Subscription',
-                    component: () => import('@/views/subscriptions/AddSubscription.vue'),
-                    meta: { requiresAuth: true }
-                  },
-                  {
-                    path: '/listing-subscriptions',
-                    name: 'Listing Subscriptions',
-                    component: () => import('@/views/subscriptions/ListingSubscription.vue'),
-                    meta: { requiresAuth: true }
-                  },
-                  {
-                    path: '/listing-validation-subscriptions',
-                    name: 'Validation Subscriptions',
-                    component: () => import('@/views/subscriptions/ValidationSubscription.vue'),
-                    meta: { requiresAuth: true }
-                  },
-                  {
-                    path: '/listing-activation-subscriptions',
-                    name: 'Activation Subscriptions',
-                    component: () => import('@/views/subscriptions/ActivationSubscription.vue'),
-                    meta: { requiresAuth: true }
-                  },
-                  {
-                    path: '/listing-desactivation-subscriptions',
-                    name: 'Desactivation Subscriptions',
-                    component: () => import('@/views/subscriptions/DesactivationSubscription.vue'),
-                    meta: { requiresAuth: true }
-                  },
-                  {
-                    path: '/listing-termination-subscriptions',
-                    name: 'Termination Subscriptions',
-                    component: () => import('@/views/subscriptions/TerminationSubscription.vue'),
-                    meta: { requiresAuth: true }
-                  },
+                { path: '', redirect: () => useAuthStore().home },
+                { path: '/dashboard', name: 'dashboard', component: () => import('@/views/Dashboard.vue'), meta: { permissions: ['DASHBOARD_READ', 'AUDIT_READ'] } },
+                { path: '/account', component: () => import('@/views/Account.vue') },
+                { path: '/profiles', component: () => import('@/views/Profiles.vue'), meta: { permissions: ['ROLE_READ'] } },
+                { path: '/listing-users', alias: '/users/listing-users', component: () => import('@/views/users/Listing.vue'), meta: { permissions: ['USER_READ'] } },
+                { path: '/add-users', component: () => import('@/views/users/AddUsers.vue'), meta: { permissions: ['USER_READ', 'USER_CREATE'] } },
+                { path: '/validate-users', component: () => import('@/views/users/ValidationUser.vue'), meta: { permissions: ['USER_READ', 'USER_APPROVE'] } },
+                ...connected,
+                ...disconnected,
                 {
                     path: '/uikit/formlayout',
                     name: 'formlayout',
@@ -158,49 +129,24 @@ const router = createRouter({
                 }
             ]
         },
-        {
-            path: '/landing',
-            name: 'landing',
-            component: () => import('@/views/pages/Landing.vue')
-        },
-        {
-            path: '/pages/notfound',
-            name: 'notfound',
-            component: () => import('@/views/pages/NotFound.vue')
-        },
-
-        {
-            path: '/auth/login',
-            name: 'login',
-            component: () => import('@/views/pages/auth/Login.vue')
-        },
-
-        {
-            path: '/auth/access',
-            name: 'accessDenied',
-            component: () => import('@/views/pages/auth/Access.vue')
-        },
-        {
-            path: '/auth/error',
-            name: 'error',
-            component: () => import('@/views/pages/auth/Error.vue')
-        }
+        { path: '/landing', component: () => import('@/views/pages/Landing.vue') },
+        { path: '/auth/login', name: 'login', component: () => import('@/views/pages/auth/Login.vue') },
+        { path: '/auth/access', component: () => import('@/views/pages/auth/Access.vue') },
+        { path: '/auth/error', component: () => import('@/views/pages/auth/Error.vue') },
+        { path: '/auth/register', component: () => import('@/views/pages/auth/Register.vue') },
+        ...Object.entries({ 'forgot-password': 'forgot', 'reset-password': 'reset', 'set-password': 'setPassword', 'resend-verification': 'resend' }).map(([path, mode]) => ({
+            path: '/auth/' + path,
+            component: () => import('@/views/pages/auth/AuthFlow.vue'),
+            props: { mode }
+        })),
+        { path: '/:pathMatch(.*)*', name: 'notfound', component: () => import('@/views/pages/NotFound.vue') }
     ]
 });
-
-router.beforeEach((to, from, next) => {
-
-    const authStore = useAuthStore();
-    authStore.checkAuth();
-
-    const userRoles = authStore.user ? authStore.user.role : [];
-    if (to.meta.requiresAuth && !authStore.getAuth) {
-      next('/auth/login');
-    } else if (to.meta.roles && !to.meta.roles.some(role => userRoles.includes(role))) {
-      next('/auth/access');
-    } else {
-      next();
-    }
-  });
-
+router.beforeEach((to) => {
+    const auth = useAuthStore();
+    auth.checkAuth();
+    if (to.meta.requiresAuth && !auth.isAuthenticated) return { path: '/auth/login', query: { redirect: to.fullPath } };
+    if (to.meta.permissions && !to.meta.permissions.every(auth.can)) return '/auth/access';
+    if (to.path === '/auth/login' && auth.isAuthenticated) return auth.home;
+});
 export default router;

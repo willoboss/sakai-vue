@@ -1,4 +1,4 @@
-import { computed, reactive } from 'vue';
+import { computed, reactive, unref } from 'vue';
 
 const layoutConfig = reactive({
     preset: 'Aura',
@@ -20,7 +20,7 @@ const layoutState = reactive({
 
 export function useLayout() {
     const setActiveMenuItem = (item) => {
-        layoutState.activeMenuItem = item.value || item;
+        layoutState.activeMenuItem = unref(item) ?? '';
     };
 
     const toggleDarkMode = () => {

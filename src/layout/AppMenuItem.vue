@@ -1,92 +1,62 @@
 <script setup>
 import { useLayout } from '@/layout/composables/layout';
-import { onBeforeMount, ref, watch } from 'vue';
+import { computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 const route = useRoute();
-
 const { layoutState, setActiveMenuItem, toggleMenu } = useLayout();
-
 const props = defineProps({
-    item: {
-        type: Object,
-        default: () => ({})
-    },
-    index: {
-        type: Number,
-        default: 0
-    },
-    root: {
-        type: Boolean,
-        default: true
-    },
-    parentItemKey: {
-        type: String,
-        default: null
-    }
+    item: { type: Object, default: () => ({}) },
+    index: { type: Number, default: 0 },
+    parentItemKey: { type: String, default: '' }
+});
+const itemKey = computed(() => (props.parentItemKey ? `${props.parentItemKey}-${props.index}` : String(props.index)));
+const submenuId = computed(() => `navigation-submenu-${itemKey.value}`);
+const isActiveMenu = computed(() => {
+    const active = layoutState.activeMenuItem || '';
+    return active === itemKey.value || active.startsWith(`${itemKey.value}-`);
 });
 
-const isActiveMenu = ref(false);
-const itemKey = ref(null);
-
-onBeforeMount(() => {
-    itemKey.value = props.parentItemKey ? props.parentItemKey + '-' + props.index : String(props.index);
-
-    const activeItem = layoutState.activeMenuItem;
-
-    isActiveMenu.value = activeItem === itemKey.value || activeItem ? activeItem.startsWith(itemKey.value + '-') : false;
-});
-
+// Open the ancestors of the current page, including on reload or browser Back.
 watch(
-    () => layoutState.activeMenuItem,
-    (newVal) => {
-        isActiveMenu.value = newVal === itemKey.value || newVal.startsWith(itemKey.value + '-');
-    }
+    () => [route.path, props.item.to, itemKey.value],
+    () => {
+        if (props.item.to === route.path) setActiveMenuItem(itemKey.value);
+    },
+    { immediate: true }
 );
 
-function itemClick(event, item) {
+function itemClick(event) {
+    const item = props.item;
     if (item.disabled) {
         event.preventDefault();
         return;
     }
-
-    if ((item.to || item.url) && (layoutState.staticMenuMobileActive || layoutState.overlayMenuActive)) {
-        toggleMenu();
-    }
-
-    if (item.command) {
-        item.command({ originalEvent: event, item: item });
-    }
-
-    const foundItemKey = item.items ? (isActiveMenu.value ? props.parentItemKey : itemKey) : itemKey.value;
-
-    setActiveMenuItem(foundItemKey);
-}
-
-function checkActiveRoute(item) {
-    return route.path === item.to;
+    if (!item.items && (item.to || item.url) && (layoutState.staticMenuMobileActive || layoutState.overlayMenuActive)) toggleMenu();
+    if (item.command) item.command({ originalEvent: event, item });
+    setActiveMenuItem(item.items && isActiveMenu.value ? props.parentItemKey : itemKey.value);
 }
 </script>
 
 <template>
-    <li :class="{ 'layout-root-menuitem': root, 'active-menuitem': isActiveMenu }">
-        <div v-if="root && item.visible !== false" class="layout-menuitem-root-text">{{ item.label }}</div>
-        <a v-if="(!item.to || item.items) && item.visible !== false" :href="item.url" @click="itemClick($event, item, index)" :class="item.class" :target="item.target" tabindex="0">
-            <i :class="item.icon" class="layout-menuitem-icon"></i>
+    <li v-if="item.visible !== false" :class="{ 'active-menuitem': isActiveMenu }">
+        <button v-if="item.items" type="button" :class="item.class" :disabled="item.disabled" :aria-expanded="isActiveMenu" :aria-controls="submenuId" @click="itemClick">
+            <i :class="item.icon" class="layout-menuitem-icon" aria-hidden="true"></i>
             <span class="layout-menuitem-text">{{ item.label }}</span>
-            <i class="pi pi-fw pi-angle-down layout-submenu-toggler" v-if="item.items"></i>
-        </a>
-        <router-link v-if="item.to && !item.items && item.visible !== false" @click="itemClick($event, item, index)" :class="[item.class, { 'active-route': checkActiveRoute(item) }]" tabindex="0" :to="item.to">
-            <i :class="item.icon" class="layout-menuitem-icon"></i>
+            <i class="pi pi-fw pi-angle-down layout-submenu-toggler" aria-hidden="true"></i>
+        </button>
+        <router-link v-else-if="item.to" :to="item.to" :class="[item.class, { 'active-route': route.path === item.to }]" :aria-disabled="item.disabled || undefined" @click="itemClick">
+            <i :class="item.icon" class="layout-menuitem-icon" aria-hidden="true"></i>
             <span class="layout-menuitem-text">{{ item.label }}</span>
-            <i class="pi pi-fw pi-angle-down layout-submenu-toggler" v-if="item.items"></i>
         </router-link>
-        <Transition v-if="item.items && item.visible !== false" name="layout-submenu">
-            <ul v-show="root ? true : isActiveMenu" class="layout-submenu">
-                <app-menu-item v-for="(child, i) in item.items" :key="child" :index="i" :item="child" :parentItemKey="itemKey" :root="false"></app-menu-item>
+        <a v-else :href="item.url" :class="item.class" :target="item.target" @click="itemClick">
+            <i :class="item.icon" class="layout-menuitem-icon" aria-hidden="true"></i>
+            <span class="layout-menuitem-text">{{ item.label }}</span>
+        </a>
+        <Transition v-if="item.items" name="layout-submenu">
+            <ul v-show="isActiveMenu" :id="submenuId" class="layout-submenu">
+                <app-menu-item v-for="(child, i) in item.items" :key="child.to || child.label" :index="i" :item="child" :parent-item-key="itemKey" />
             </ul>
         </Transition>
     </li>
 </template>
-
-<style lang="scss" scoped></style>

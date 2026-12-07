@@ -13,10 +13,9 @@ import { createPinia } from 'pinia';
 
 const app = createApp(App);
 
+app.use(createPinia());
 app.use(router);
 
-app.use(createPinia());
-window.Swal = app.config.globalProperties.$swal;
 app.use(PrimeVue, {
     theme: {
         preset: Aura,

@@ -1,96 +1,45 @@
 <script setup>
-import { useLayout } from '@/layout/composables/layout';
 import { onMounted, ref, watch } from 'vue';
-
+import Chart from 'primevue/chart';
+import { useLayout } from '@/layout/composables/layout';
+const props = defineProps({ connections: Object });
 const { getPrimary, getSurface, isDarkTheme } = useLayout();
-
-const chartData = ref(null);
-const chartOptions = ref(null);
-
-function setChartData() {
-    const documentStyle = getComputedStyle(document.documentElement);
-
-    return {
-        labels: ['Q1', 'Q2', 'Q3', 'Q4'],
+const chart = ref(null),
+    options = ref(null);
+function updateChart() {
+    const style = getComputedStyle(document.documentElement);
+    const color = style.getPropertyValue('--text-color-secondary');
+    const border = style.getPropertyValue('--surface-border');
+    chart.value = {
+        labels: ['Réussies', 'Échouées'],
         datasets: [
             {
-                type: 'bar',
-                label: 'Subscriptions',
-                backgroundColor: documentStyle.getPropertyValue('--p-primary-400'),
-                data: [4000, 10000, 15000, 4000],
-                barThickness: 32
-            },
-            {
-                type: 'bar',
-                label: 'Advertising',
-                backgroundColor: documentStyle.getPropertyValue('--p-primary-300'),
-                data: [2100, 8400, 2400, 7500],
-                barThickness: 32
-            },
-            {
-                type: 'bar',
-                label: 'Affiliate',
-                backgroundColor: documentStyle.getPropertyValue('--p-primary-200'),
-                data: [4100, 5200, 3400, 7400],
-                borderRadius: {
-                    topLeft: 8,
-                    topRight: 8
-                },
-                borderSkipped: true,
-                barThickness: 32
+                data: [props.connections.success, props.connections.failed],
+                backgroundColor: [style.getPropertyValue('--p-primary-400'), style.getPropertyValue('--p-primary-200')],
+                barThickness: 32,
+                borderRadius: { topLeft: 8, topRight: 8 },
+                borderSkipped: true
             }
         ]
     };
-}
-
-function setChartOptions() {
-    const documentStyle = getComputedStyle(document.documentElement);
-    const borderColor = documentStyle.getPropertyValue('--surface-border');
-    const textMutedColor = documentStyle.getPropertyValue('--text-color-secondary');
-
-    return {
+    options.value = {
+        responsive: true,
         maintainAspectRatio: false,
-        aspectRatio: 0.8,
+        plugins: { legend: { display: false } },
         scales: {
-            x: {
-                stacked: true,
-                ticks: {
-                    color: textMutedColor
-                },
-                grid: {
-                    color: 'transparent',
-                    borderColor: 'transparent'
-                }
-            },
-            y: {
-                stacked: true,
-                ticks: {
-                    color: textMutedColor
-                },
-                grid: {
-                    color: borderColor,
-                    borderColor: 'transparent',
-                    drawTicks: false
-                }
-            }
+            x: { ticks: { color }, grid: { color: 'transparent', borderColor: 'transparent' } },
+            y: { beginAtZero: true, ticks: { color, precision: 0 }, grid: { color: border, borderColor: 'transparent', drawTicks: false } }
         }
     };
 }
-
-watch([getPrimary, getSurface, isDarkTheme], () => {
-    chartData.value = setChartData();
-    chartOptions.value = setChartOptions();
-});
-
-onMounted(() => {
-    chartData.value = setChartData();
-    chartOptions.value = setChartOptions();
-});
+watch([getPrimary, getSurface, isDarkTheme, () => props.connections], updateChart, { flush: 'post' });
+onMounted(updateChart);
 </script>
-
 <template>
     <div class="card">
-        <div class="font-semibold text-xl mb-4">Revenue Stream</div>
-        <Chart type="bar" :data="chartData" :options="chartOptions" class="h-80" />
+        <div class="font-semibold text-xl mb-4">Connexions sur 24 heures</div>
+        <Chart v-if="chart && connections.success + connections.failed > 0" type="bar" :data="chart" :options="options" class="h-80" />
+        <Message v-else severity="secondary">Aucune connexion sur cette période.</Message>
+        <p class="text-muted-color mt-4">{{ connections.success }} réussie(s) · {{ connections.failed }} échouée(s)</p>
     </div>
 </template>

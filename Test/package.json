@@ -1,0 +1,44 @@
+{
+    "name": "smartassist-tests",
+    "version": "1.0.0",
+    "description": "Tests automatisés pour l'application SmartAssist",
+    "main": "scripts_test_automation.js",
+    "scripts": {
+        "test": "playwright test",
+        "test:headed": "playwright test --headed",
+        "test:debug": "playwright test --debug",
+        "test:ui": "playwright test --ui",
+        "test:report": "playwright show-report",
+        "test:install": "playwright install",
+        "test:chromium": "playwright test --project=chromium",
+        "test:firefox": "playwright test --project=firefox",
+        "test:webkit": "playwright test --project=webkit",
+        "test:mobile": "playwright test --project=\"Mobile Chrome\" --project=\"Mobile Safari\""
+    },
+    "keywords": [
+        "playwright",
+        "testing",
+        "automation",
+        "smartassist",
+        "vue",
+        "javascript"
+    ],
+    "author": "SmartAssist Team",
+    "license": "MIT",
+    "devDependencies": {
+        "@playwright/test": "^1.40.0",
+        "playwright": "^1.40.0"
+    },
+    "dependencies": {},
+    "engines": {
+        "node": ">=16.0.0"
+    },
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/smartassist/tests.git"
+    },
+    "bugs": {
+        "url": "https://github.com/smartassist/tests/issues"
+    },
+    "homepage": "https://github.com/smartassist/tests#readme"
+}
